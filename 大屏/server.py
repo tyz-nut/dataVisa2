@@ -4,6 +4,7 @@
 """
 import json
 import math
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -12,6 +13,10 @@ from fastapi import FastAPI, Query
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+
+# 确保可以导入上级目录的 db_config
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from db_config import get_engine
 
 app = FastAPI(title="运维监控大屏数据服务")
 
@@ -23,36 +28,49 @@ app.add_middleware(
 )
 
 DATA: dict = {}
-BASE = Path(__file__).resolve().parent.parent / "处理数据"
+_ENGINE = None
+
+
+def _get_engine():
+    """惰性创建数据库引擎（避免 import 时就连接）。"""
+    global _ENGINE
+    if _ENGINE is None:
+        _ENGINE = get_engine()
+    return _ENGINE
 
 
 @app.on_event("startup")
 def load_data():
-    """启动时一次性加载所有 CSV 到内存"""
+    """启动时一次性从 MySQL 加载所有数据到内存"""
     global DATA
+    engine = _get_engine()
 
-    DATA["pref_wide"] = pd.read_csv(
-        BASE / "pref_wide.csv", parse_dates=["hour_bucket"]
+    DATA["pref_wide"] = pd.read_sql(
+        "SELECT * FROM pref_wide", engine, parse_dates=["hour_bucket"]
     )
-    DATA["disk_wide"] = pd.read_csv(
-        BASE / "disk_wide.csv", parse_dates=["hour_bucket"]
+    DATA["disk_wide"] = pd.read_sql(
+        "SELECT * FROM disk_wide", engine, parse_dates=["hour_bucket"]
     )
-    DATA["host_profile"] = pd.read_csv(BASE / "host_profile.csv")
-    DATA["alert_summary"] = pd.read_csv(BASE / "alert_summary.csv")
-    DATA["pref_anomalies"] = pd.read_csv(
-        BASE / "pref_anomalies.csv", parse_dates=["hour_bucket"]
+    DATA["host_profile"] = pd.read_sql("SELECT * FROM host_profile", engine)
+    DATA["alert_summary"] = pd.read_sql("SELECT * FROM alert_summary", engine)
+    DATA["pref_anomalies"] = pd.read_sql(
+        "SELECT * FROM pref_anomalies", engine, parse_dates=["hour_bucket"]
     )
-    DATA["disk_anomalies"] = pd.read_csv(
-        BASE / "disk_anomalies.csv", parse_dates=["hour_bucket"]
+    DATA["disk_anomalies"] = pd.read_sql(
+        "SELECT * FROM disk_anomalies", engine, parse_dates=["hour_bucket"]
     )
-    DATA["pref_daily"] = pd.read_csv(
-        BASE / "pref_daily.csv", parse_dates=["day_bucket"]
+    DATA["pref_daily"] = pd.read_sql(
+        "SELECT * FROM pref_daily", engine, parse_dates=["day_bucket"]
     )
-    DATA["disk_daily"] = pd.read_csv(
-        BASE / "disk_daily.csv", parse_dates=["day_bucket"]
+    DATA["disk_daily"] = pd.read_sql(
+        "SELECT * FROM disk_daily", engine, parse_dates=["day_bucket"]
     )
-    DATA["pref_host_summary"] = pd.read_csv(BASE / "pref_host_summary.csv")
-    DATA["disk_host_summary"] = pd.read_csv(BASE / "disk_host_summary.csv")
+    DATA["pref_host_summary"] = pd.read_sql(
+        "SELECT * FROM pref_host_summary", engine
+    )
+    DATA["disk_host_summary"] = pd.read_sql(
+        "SELECT * FROM disk_host_summary", engine
+    )
 
     # 预计算：主机列表、时间范围
     pw = DATA["pref_wide"]
@@ -60,7 +78,7 @@ def load_data():
     DATA["_time_min"] = pw["hour_bucket"].min()
     DATA["_time_max"] = pw["hour_bucket"].max()
 
-    print(f"[OK] All data loaded — {len(DATA['_host_ids'])} hosts, time range {DATA['_time_min']} ~ {DATA['_time_max']}")
+    print(f"[OK] All data loaded from MySQL — {len(DATA['_host_ids'])} hosts, time range {DATA['_time_min']} ~ {DATA['_time_max']}")
 
 
 def _nan_to_none(obj):

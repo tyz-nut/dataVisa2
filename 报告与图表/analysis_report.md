@@ -322,3 +322,91 @@ grouped = df.groupby(['hostid', 'type', 'mod', 'tag', 'hour_bucket']).agg(
 - **缺失值**：pivot 产生的 NaN 保留，forward fill 限 3 小时内
 - **异常检测**：IQR 方法（Q1 - 1.5×IQR / Q3 + 1.5×IQR），按 (hostid, mod) 分组
 - **健康分**：z-score 标准化后加权求和（cpu 0.5, mem 0.3, load 0.2），clip 到 [0, 100]
+
+
+---
+
+## 九、大屏就绪数据处理
+
+> 处理日期：2026-07-08
+> 目标：将运维监控原始数据加工为数据大屏可直接消费的"就绪数据"
+
+### 处理步骤
+
+| 步骤 | 名称 | 说明 |
+|------|------|------|
+| 1.1 | 读取现有数据 | 加载 host_detail、mod_detail、disk_hourly、pref_hourly 四张表 |
+| 1.2 | 维度表 JOIN | 将 host_detail 和 mod_detail 的元数据 JOIN 到时序数据中 |
+| 1.3 | 时序宽表透视 | pref_tsar 和 disk_tsar 分别 pivot 为宽表，forward fill ≤3h |
+| 1.4 | 多粒度聚合 | 日级聚合 + 主机级全时段汇总 |
+| 1.5 | 异常检测 | 基于 IQR 方法检测异常点，生成异常清单和告警汇总 |
+| 1.6 | 衍生指标 | 内存使用率、磁盘繁忙度、主机健康分 |
+| 1.7 | 主机画像 | 构建主机维度宽表，整合所有概要信息 |
+| 1.8 | 数据校验 | 产出清单、hostid/mod 有效性检查、时间范围验证 |
+
+### 产出文件清单
+
+| 文件 | 行数 | 列数 | 说明 |
+|------|------|------|------|
+| pref_wide.csv | 宽表 | 性能指标按小时 pivot |
+| disk_wide.csv | 宽表 | 磁盘指标按小时 pivot |
+| pref_daily.csv | 日聚合 | 性能指标按日汇总（avg/max/min/p95/samples） |
+| disk_daily.csv | 日聚合 | 磁盘指标按日汇总 |
+| pref_host_summary.csv | 主机级 | 每主机每指标全时段统计（含健康分） |
+| disk_host_summary.csv | 主机级 | 每主机每磁盘指标全时段统计 |
+| pref_anomalies.csv | 异常清单 | 性能 IQR 异常点 |
+| disk_anomalies.csv | 异常清单 | 磁盘 IQR 异常点 |
+| alert_summary.csv | 告警汇总 | 按主机汇总异常统计 |
+| host_profile.csv | 主机画像 | 主机维度的综合宽表（大屏下钻） |
+
+### 技术要点
+
+- **JOIN 策略**：LEFT JOIN 确保不丢失时序数据
+- **Pivot**：以 `(hostid, hostname, owner, model, location1, location2, hour_bucket)` 为 index
+- **缺失值**：pivot 产生的 NaN 保留，forward fill 限 3 小时内
+- **异常检测**：IQR 方法（Q1 - 1.5×IQR / Q3 + 1.5×IQR），按 (hostid, mod) 分组
+- **健康分**：z-score 标准化后加权求和（cpu 0.5, mem 0.3, load 0.2），clip 到 [0, 100]
+
+
+---
+
+## 九、大屏就绪数据处理
+
+> 处理日期：2026-07-08
+> 目标：将运维监控原始数据加工为数据大屏可直接消费的"就绪数据"
+
+### 处理步骤
+
+| 步骤 | 名称 | 说明 |
+|------|------|------|
+| 1.1 | 读取现有数据 | 加载 host_detail、mod_detail、disk_hourly、pref_hourly 四张表 |
+| 1.2 | 维度表 JOIN | 将 host_detail 和 mod_detail 的元数据 JOIN 到时序数据中 |
+| 1.3 | 时序宽表透视 | pref_tsar 和 disk_tsar 分别 pivot 为宽表，forward fill ≤3h |
+| 1.4 | 多粒度聚合 | 日级聚合 + 主机级全时段汇总 |
+| 1.5 | 异常检测 | 基于 IQR 方法检测异常点，生成异常清单和告警汇总 |
+| 1.6 | 衍生指标 | 内存使用率、磁盘繁忙度、主机健康分 |
+| 1.7 | 主机画像 | 构建主机维度宽表，整合所有概要信息 |
+| 1.8 | 数据校验 | 产出清单、hostid/mod 有效性检查、时间范围验证 |
+
+### 产出文件清单
+
+| 文件 | 行数 | 列数 | 说明 |
+|------|------|------|------|
+| pref_wide.csv | 宽表 | 性能指标按小时 pivot |
+| disk_wide.csv | 宽表 | 磁盘指标按小时 pivot |
+| pref_daily.csv | 日聚合 | 性能指标按日汇总（avg/max/min/p95/samples） |
+| disk_daily.csv | 日聚合 | 磁盘指标按日汇总 |
+| pref_host_summary.csv | 主机级 | 每主机每指标全时段统计（含健康分） |
+| disk_host_summary.csv | 主机级 | 每主机每磁盘指标全时段统计 |
+| pref_anomalies.csv | 异常清单 | 性能 IQR 异常点 |
+| disk_anomalies.csv | 异常清单 | 磁盘 IQR 异常点 |
+| alert_summary.csv | 告警汇总 | 按主机汇总异常统计 |
+| host_profile.csv | 主机画像 | 主机维度的综合宽表（大屏下钻） |
+
+### 技术要点
+
+- **JOIN 策略**：LEFT JOIN 确保不丢失时序数据
+- **Pivot**：以 `(hostid, hostname, owner, model, location1, location2, hour_bucket)` 为 index
+- **缺失值**：pivot 产生的 NaN 保留，forward fill 限 3 小时内
+- **异常检测**：IQR 方法（Q1 - 1.5×IQR / Q3 + 1.5×IQR），按 (hostid, mod) 分组
+- **健康分**：z-score 标准化后加权求和（cpu 0.5, mem 0.3, load 0.2），clip 到 [0, 100]

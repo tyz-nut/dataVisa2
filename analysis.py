@@ -17,11 +17,49 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import datetime
 import os
+import sys
+
+# 确保可以导入同目录的 db_config
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from db_config import get_engine
+
+# ============================================================
+# 全局开关：是否同步写入 MySQL
+# ============================================================
+WRITE_TO_MYSQL = True
 
 # ============================================================
 # 0. Paths & Read
 # ============================================================
 BASE = r'd:\code\python\try\数据分析'
+
+# MySQL 引擎（惰性初始化，仅当 WRITE_TO_MYSQL=True 时创建）
+_engine = None
+
+
+def _mysql_engine():
+    global _engine
+    if _engine is None:
+        _engine = get_engine()
+    return _engine
+
+
+def _to_mysql(df, table_name):
+    """将 DataFrame 写入 MySQL，表不存在则自动创建。"""
+    if not WRITE_TO_MYSQL:
+        return
+    try:
+        df.to_sql(
+            table_name,
+            _mysql_engine(),
+            if_exists='replace',
+            index=False,
+            method='multi',
+            chunksize=1000,
+        )
+        print(f"  [MySQL] 已写入表 `{table_name}` — {len(df)} 行 × {len(df.columns)} 列")
+    except Exception as e:
+        print(f"  [MySQL ERROR] 写入表 `{table_name}` 失败: {e}")
 
 mod    = pd.read_csv(os.path.join(BASE, '原始数据', 'mod_detail.dat'),  sep='\t')
 host   = pd.read_csv(os.path.join(BASE, '原始数据', 'host_detail.dat'), sep='\t')
@@ -322,6 +360,13 @@ disk_hourly.to_csv(os.path.join(BASE, '处理数据', 'disk_tsar_hourly.csv'), i
 pref_hourly.to_csv(os.path.join(BASE, '处理数据', 'pref_tsar_hourly.csv'), index=False)
 print("\n[OK] Hourly aggregation tables saved: disk_tsar_hourly.csv, pref_tsar_hourly.csv")
 
+# 同步写入 MySQL
+if WRITE_TO_MYSQL:
+    _to_mysql(host, 'host_detail')
+    _to_mysql(mod, 'mod_detail')
+_to_mysql(disk_hourly, 'disk_tsar_hourly')
+_to_mysql(pref_hourly, 'pref_tsar_hourly')
+
 # ============================================================
 # 4. Summary Statistics
 # ============================================================
@@ -560,6 +605,9 @@ pref_wide.to_csv(os.path.join(OUT_DIR, 'pref_wide.csv'), index=False)
 disk_wide.to_csv(os.path.join(OUT_DIR, 'disk_wide.csv'), index=False)
 print("[OK] 步骤 1.3 — 宽表已保存: pref_wide.csv, disk_wide.csv")
 
+_to_mysql(pref_wide, 'pref_wide')
+_to_mysql(disk_wide, 'disk_wide')
+
 # ============================================================
 # 步骤 1.4：多粒度聚合
 # ============================================================
@@ -606,6 +654,9 @@ pref_daily.to_csv(os.path.join(OUT_DIR, 'pref_daily.csv'), index=False)
 print(f"  disk_daily: {len(disk_daily)} 行")
 print(f"  pref_daily: {len(pref_daily)} 行")
 
+_to_mysql(disk_daily, 'disk_daily')
+_to_mysql(pref_daily, 'pref_daily')
+
 # 1.4.2 主机级汇总（host-summary，全时段汇总）
 print("  计算主机级汇总 ...")
 
@@ -632,6 +683,9 @@ disk_host_summary.to_csv(os.path.join(OUT_DIR, 'disk_host_summary.csv'), index=F
 pref_host_summary.to_csv(os.path.join(OUT_DIR, 'pref_host_summary.csv'), index=False)
 print(f"  disk_host_summary: {len(disk_host_summary)} 行")
 print(f"  pref_host_summary: {len(pref_host_summary)} 行")
+
+_to_mysql(disk_host_summary, 'disk_host_summary')
+_to_mysql(pref_host_summary, 'pref_host_summary')
 
 print("[OK] 步骤 1.4 — 日级聚合和主机汇总已保存")
 
@@ -691,6 +745,9 @@ pref_anomalies.to_csv(os.path.join(OUT_DIR, 'pref_anomalies.csv'), index=False)
 print(f"  disk_anomalies: {len(disk_anomalies)} 条异常")
 print(f"  pref_anomalies: {len(pref_anomalies)} 条异常")
 
+_to_mysql(disk_anomalies, 'disk_anomalies')
+_to_mysql(pref_anomalies, 'pref_anomalies')
+
 # 1.5.3 告警汇总统计
 print("  汇总告警统计 ...")
 
@@ -719,6 +776,8 @@ alert_summary = alert_summary.merge(metric_list, on='hostid', how='left')
 alert_summary.to_csv(os.path.join(OUT_DIR, 'alert_summary.csv'), index=False)
 print(f"  alert_summary: {len(alert_summary)} 台主机有异常")
 print(f"  总计 {alert_summary['anomaly_count'].sum()} 个异常点")
+
+_to_mysql(alert_summary, 'alert_summary')
 
 print("[OK] 步骤 1.5 — 异常检测完成: disk_anomalies.csv, pref_anomalies.csv, alert_summary.csv")
 
@@ -871,6 +930,7 @@ if health_inputs:
     )
     # 重新保存 pref_host_summary（含健康分）
     pref_host_summary.to_csv(os.path.join(OUT_DIR, 'pref_host_summary.csv'), index=False)
+    _to_mysql(pref_host_summary, 'pref_host_summary')
     print("  pref_host_summary.csv 已更新（含健康分）")
 else:
     print("  [WARN] 无足够数据计算健康分")
@@ -936,6 +996,8 @@ host_profile = host_profile.drop(columns=dup_cols)
 host_profile.to_csv(os.path.join(OUT_DIR, 'host_profile.csv'), index=False)
 print(f"  host_profile: {host_profile.shape[0]} 行 × {host_profile.shape[1]} 列")
 print("[OK] 步骤 1.7 — 主机画像宽表已保存: host_profile.csv")
+
+_to_mysql(host_profile, 'host_profile')
 
 # ============================================================
 # 步骤 1.8：数据校验与产出清单
