@@ -1,0 +1,17 @@
+hostid,anomaly_count,affected_metrics,latest_anomaly_time,hostname,affected_metric_list
+host001,7,4,2026-08-09 14:00:00,server-001.hismartlab.cn,"sda_rqm, sda_util, sdd_rqm, sde_rqm"
+host003,1,1,2026-08-08 20:00:00,server-003.hismartlab.cn,sda_avgrq
+host004,5,3,2026-07-31 09:00:00,server-004.hismartlab.cn,"sdb_avgrq, sdb_rqm, sdc_write"
+host005,3,3,2026-07-24 20:00:00,server-005.hismartlab.cn,"sdb_await, sdc_await, sde_write"
+host006,2,2,2026-08-06 20:00:00,server-006.hismartlab.cn,"sdb_await, sdc_avgrq"
+host008,2,1,2026-07-16 22:00:00,server-008.hismartlab.cn,sda_avgrq
+host009,2,2,2026-08-03 23:00:00,server-009.hismartlab.cn,"sda_write, sde_read"
+host010,2,2,2026-07-31 13:00:00,server-010.hismartlab.cn,"sda_read, sdc_svctm"
+host011,3,3,2026-08-04 02:00:00,server-011.hismartlab.cn,"sdd_read, sdd_write, sde_svctm"
+host012,2,1,2026-08-05 07:00:00,server-012.hismartlab.cn,sda_svctm
+host014,3,1,2026-08-09 00:00:00,server-014.hismartlab.cn,sdc_util
+host015,1,1,2026-08-03 22:00:00,server-015.hismartlab.cn,sda_await
+host017,1,1,2026-07-28 13:00:00,server-017.hismartlab.cn,sdd_rqm
+host018,2,1,2026-08-04 11:00:00,server-018.hismartlab.cn,sde_read
+host019,5,3,2026-08-10 13:00:00,server-019.hismartlab.cn,"sda_write, sdb_avgrq, sdd_rqm"
+host020,2,1,2026-07-22 13:00:00,server-020.hismartlab.cn,sdb_write
